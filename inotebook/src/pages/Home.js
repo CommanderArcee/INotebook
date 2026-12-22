@@ -61,7 +61,7 @@ const Home = () => {
           'Content-Type': 'application/json',
           'auth-token': token
         },
-        body: JSON.stringify({ question, notes: userNotes })
+        body: JSON.stringify({ question })
       });
       const data = await response.json();
       setAnswer(data.answer);

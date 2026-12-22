@@ -39,7 +39,7 @@ router.post('/api/auth/createUser', [handleEmail, handlePassword], async (req, r
         const data = {
             Name: user.Name,
             Email: user.Email,
-            UserId: user.userId
+            UserId: user.UserId
         }
 
         const authToken = jwt.sign(data, config.development.JWT_SECRET, options);

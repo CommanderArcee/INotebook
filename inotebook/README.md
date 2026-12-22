@@ -80,6 +80,7 @@ npm install
 Create a `.env` file in `inotebook-backend/`:
 ```
 GEMINI_API_KEY=your_gemini_api_key_here
+JWT_SECRET=a_long_random_string
 ```
 
 ### 4. Train and serve the classification model

@@ -2,9 +2,12 @@ const express = require("express");
 const router = express.Router();
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const fetchUser = require("../middleware/authLoggedInUser");
+const { getRecordsOnUserId } = require("../Services/dbMethods");
+const { createRetriever, noteText } = require("../Services/retrieval");
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+const retriever = createRetriever(genAI.getGenerativeModel({ model: "gemini-embedding-001" }));
 // Summarize a note
 router.post("/summarize", fetchUser, async (req, res) => {
     try {
@@ -34,17 +37,27 @@ router.post("/autotag", fetchUser, async (req, res) => {
     }
 });
 
-// Ask your notes
+// Ask your notes (RAG): retrieve the most relevant notes, then answer from those only
 router.post("/ask", fetchUser, async (req, res) => {
     try {
-        const { question, notes } = req.body;
-        const notesText = notes.map(n => `Title: ${n.Title}\nDescription: ${n.Description}`).join("\n\n");
+        const { question } = req.body;
+        if (typeof question !== "string" || !question.trim()) {
+            return res.status(400).json({ error: "Question is required" });
+        }
+        const notes = await getRecordsOnUserId(req.user.UserId);
+        if (!notes.length) return res.json({ answer: "You don't have any notes yet.", sources: [] });
+
+        const matches = await retriever.retrieve(question, notes);
+        const context = matches.map(({ note }) => noteText(note)).join("\n\n");
         const result = await model.generateContent(
-            `Based on these notes, answer the question below.\n\nNotes:\n${notesText}\n\nQuestion: ${question}`
+            `Answer the question using only the notes below. If they don't contain the answer, say so.\n\nNotes:\n${context}\n\nQuestion: ${question}`
         );
-        const answer = result.response.text();
-        res.json({ answer });
+        res.json({
+            answer: result.response.text(),
+            sources: matches.map(({ note, score }) => ({ NotesId: note.NotesId, Title: note.Title, score }))
+        });
     } catch (error) {
+        console.log(error);
         res.status(500).json({ error: "Failed to answer" });
     }
 });

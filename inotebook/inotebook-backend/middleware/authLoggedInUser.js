@@ -11,7 +11,7 @@ const config = require('../config/config.js');
 const LoggedInUserDetails = async (req, res, next) => {
     const token = req.header("auth-token");
     if (!token) {
-        res.status(401).send("Invalid Authentication");
+        return res.status(401).send("Invalid Authentication");
     }
     try {
         const data = jwt.verify(token, config.development.JWT_SECRET);
